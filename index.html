@@ -1,0 +1,2160 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>The Whispers of Wayanad — An Interactive Horror Story</title>
+<meta name="description" content="An AI-powered interactive horror story set in the dark forests of Kerala. Choose your fate. Survive the night.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Special+Elite&family=Creepster&family=Inter:wght@300;400;600&display=swap" rel="stylesheet">
+<style>
+/* ========== CSS RESET & BASE ========== */
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+:root {
+  --bg-primary: #0a0a0a;
+  --bg-secondary: #0f0f0f;
+  --bg-card: #111111;
+  --text-primary: #c4b5a0;
+  --text-secondary: #8a7d6b;
+  --text-dim: #4a4036;
+  --accent-red: #8b0000;
+  --accent-red-glow: #cc0000;
+  --accent-amber: #d4a017;
+  --accent-amber-dim: #8b6914;
+  --border-dark: #1a1a1a;
+  --border-subtle: #222;
+  --font-story: 'Special Elite', cursive;
+  --font-title: 'Creepster', cursive;
+  --font-ui: 'Inter', sans-serif;
+}
+
+html { font-size: 16px; scroll-behavior: smooth; }
+
+body {
+  background: var(--bg-primary);
+  color: var(--text-primary);
+  font-family: var(--font-story);
+  min-height: 100vh;
+  overflow-x: hidden;
+  position: relative;
+}
+
+/* ========== FLICKERING CANDLE BACKGROUND ========== */
+.candle-overlay {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 0;
+  background: radial-gradient(ellipse at 50% 40%, rgba(180, 120, 40, 0.04) 0%, transparent 60%);
+  animation: candleFlicker 3s ease-in-out infinite alternate;
+}
+
+@keyframes candleFlicker {
+  0% { opacity: 0.3; background: radial-gradient(ellipse at 50% 40%, rgba(180, 120, 40, 0.04) 0%, transparent 60%); }
+  15% { opacity: 0.6; background: radial-gradient(ellipse at 48% 42%, rgba(200, 130, 30, 0.06) 0%, transparent 55%); }
+  30% { opacity: 0.25; background: radial-gradient(ellipse at 52% 38%, rgba(160, 100, 20, 0.03) 0%, transparent 65%); }
+  50% { opacity: 0.7; background: radial-gradient(ellipse at 50% 40%, rgba(210, 140, 40, 0.07) 0%, transparent 50%); }
+  65% { opacity: 0.35; background: radial-gradient(ellipse at 49% 41%, rgba(170, 110, 30, 0.04) 0%, transparent 58%); }
+  80% { opacity: 0.55; background: radial-gradient(ellipse at 51% 39%, rgba(190, 125, 35, 0.05) 0%, transparent 55%); }
+  100% { opacity: 0.4; background: radial-gradient(ellipse at 50% 40%, rgba(180, 120, 40, 0.04) 0%, transparent 60%); }
+}
+
+/* ========== PARTICLE CANVAS ========== */
+#particle-canvas {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 1;
+}
+
+/* ========== VIGNETTE ========== */
+.vignette {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 2;
+  background: radial-gradient(ellipse at center, transparent 40%, rgba(0,0,0,0.7) 100%);
+}
+
+/* ========== FOG LAYERS ========== */
+.fog {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 1;
+  opacity: 0.15;
+}
+.fog::before, .fog::after {
+  content: '';
+  position: absolute;
+  width: 200%;
+  height: 200%;
+  top: -50%;
+  left: -50%;
+  background: 
+    radial-gradient(ellipse at 20% 50%, rgba(100,100,100,0.15) 0%, transparent 50%),
+    radial-gradient(ellipse at 80% 30%, rgba(80,80,80,0.1) 0%, transparent 40%),
+    radial-gradient(ellipse at 50% 80%, rgba(90,90,90,0.12) 0%, transparent 45%);
+}
+.fog::before { animation: fogDrift 25s linear infinite; }
+.fog::after { animation: fogDrift 35s linear infinite reverse; opacity: 0.5; }
+@keyframes fogDrift {
+  0% { transform: translate(0, 0) rotate(0deg); }
+  100% { transform: translate(-10%, 5%) rotate(5deg); }
+}
+
+/* ========== LAYOUT ========== */
+.app-container {
+  position: relative;
+  z-index: 10;
+  display: flex;
+  min-height: 100vh;
+}
+
+/* ========== SIDEBAR ========== */
+.sidebar {
+  width: 320px;
+  min-width: 320px;
+  background: linear-gradient(180deg, #080808 0%, #0d0a08 100%);
+  border-right: 1px solid var(--border-dark);
+  display: flex;
+  flex-direction: column;
+  height: 100vh;
+  position: sticky;
+  top: 0;
+  overflow: hidden;
+  transition: transform 0.4s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+.sidebar-header {
+  padding: 20px;
+  border-bottom: 1px solid var(--border-dark);
+  flex-shrink: 0;
+}
+
+.sidebar-header h2 {
+  font-family: var(--font-title);
+  font-size: 1.2rem;
+  color: var(--accent-amber);
+  letter-spacing: 2px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.sidebar-header h2::before {
+  content: '📜';
+  font-size: 1.4rem;
+}
+
+.story-scroll {
+  flex: 1;
+  overflow-y: auto;
+  padding: 20px;
+  scrollbar-width: thin;
+  scrollbar-color: var(--accent-amber-dim) transparent;
+}
+
+.story-scroll::-webkit-scrollbar { width: 4px; }
+.story-scroll::-webkit-scrollbar-track { background: transparent; }
+.story-scroll::-webkit-scrollbar-thumb { background: var(--accent-amber-dim); border-radius: 2px; }
+
+.story-entry {
+  margin-bottom: 20px;
+  padding-bottom: 20px;
+  border-bottom: 1px solid var(--border-dark);
+  animation: storyFadeIn 0.6s ease-out;
+}
+
+.story-entry:last-child { border-bottom: none; }
+
+.story-entry .scene-label {
+  font-family: var(--font-ui);
+  font-size: 0.65rem;
+  text-transform: uppercase;
+  letter-spacing: 3px;
+  color: var(--accent-red);
+  margin-bottom: 6px;
+  font-weight: 600;
+}
+
+.story-entry .scene-text {
+  font-size: 0.85rem;
+  line-height: 1.6;
+  color: var(--text-secondary);
+}
+
+.story-entry .choice-made {
+  margin-top: 8px;
+  font-family: var(--font-ui);
+  font-size: 0.7rem;
+  color: var(--accent-amber-dim);
+  font-style: italic;
+}
+
+.choice-made::before { content: '↳ '; }
+
+@keyframes storyFadeIn {
+  from { opacity: 0; transform: translateY(10px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+/* Sidebar footer controls */
+.sidebar-footer {
+  padding: 16px 20px;
+  border-top: 1px solid var(--border-dark);
+  flex-shrink: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.scene-counter {
+  font-family: var(--font-ui);
+  font-size: 0.7rem;
+  color: var(--text-dim);
+  text-transform: uppercase;
+  letter-spacing: 2px;
+  text-align: center;
+}
+
+.progress-bar {
+  width: 100%;
+  height: 3px;
+  background: var(--border-dark);
+  border-radius: 2px;
+  overflow: hidden;
+}
+
+.progress-fill {
+  height: 100%;
+  background: linear-gradient(90deg, var(--accent-red), var(--accent-amber));
+  border-radius: 2px;
+  transition: width 0.5s ease;
+  width: 0%;
+}
+
+/* ========== MAIN CONTENT ========== */
+.main-content {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 40px;
+  min-height: 100vh;
+  position: relative;
+}
+
+/* ========== OPENING SCREEN ========== */
+#opening-screen {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  max-width: 700px;
+}
+
+.title-text {
+  font-family: var(--font-title);
+  font-size: 3rem;
+  color: var(--accent-red);
+  text-shadow: 0 0 40px rgba(139,0,0,0.5), 0 0 80px rgba(139,0,0,0.2);
+  margin-bottom: 10px;
+  letter-spacing: 4px;
+  animation: titlePulse 4s ease-in-out infinite;
+}
+
+@keyframes titlePulse {
+  0%, 100% { text-shadow: 0 0 40px rgba(139,0,0,0.5), 0 0 80px rgba(139,0,0,0.2); }
+  50% { text-shadow: 0 0 60px rgba(139,0,0,0.7), 0 0 120px rgba(139,0,0,0.3), 0 0 200px rgba(139,0,0,0.1); }
+}
+
+.subtitle-text {
+  font-family: var(--font-ui);
+  font-size: 0.75rem;
+  color: var(--text-dim);
+  text-transform: uppercase;
+  letter-spacing: 6px;
+  margin-bottom: 50px;
+}
+
+/* Typewriter */
+.typewriter-container {
+  margin-bottom: 50px;
+  min-height: 120px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.typewriter-text {
+  font-size: 1.4rem;
+  line-height: 1.8;
+  color: var(--text-primary);
+  max-width: 550px;
+  text-align: center;
+  letter-spacing: 1px;
+}
+
+.typewriter-cursor {
+  display: inline-block;
+  width: 2px;
+  height: 1.4rem;
+  background: var(--accent-amber);
+  margin-left: 2px;
+  animation: cursorBlink 0.8s step-end infinite;
+  vertical-align: text-bottom;
+}
+
+@keyframes cursorBlink {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0; }
+}
+
+.begin-btn {
+  font-family: var(--font-title);
+  font-size: 1.3rem;
+  padding: 16px 50px;
+  background: transparent;
+  border: 1px solid var(--accent-red);
+  color: var(--accent-red);
+  cursor: pointer;
+  letter-spacing: 4px;
+  text-transform: uppercase;
+  transition: all 0.4s ease;
+  opacity: 0;
+  transform: translateY(20px);
+  position: relative;
+  overflow: hidden;
+}
+
+.begin-btn.visible {
+  opacity: 1;
+  transform: translateY(0);
+}
+
+.begin-btn::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: var(--accent-red);
+  opacity: 0;
+  transition: opacity 0.4s ease;
+}
+
+.begin-btn:hover {
+  color: #fff;
+  text-shadow: 0 0 20px rgba(139,0,0,0.8);
+  border-color: var(--accent-red-glow);
+  box-shadow: 0 0 30px rgba(139,0,0,0.3), inset 0 0 30px rgba(139,0,0,0.1);
+}
+
+.begin-btn:hover::before { opacity: 0.15; }
+
+/* ========== SCENE SCREEN ========== */
+#scene-screen {
+  display: none;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  max-width: 700px;
+  width: 100%;
+  text-align: center;
+}
+
+.scene-number {
+  font-family: var(--font-ui);
+  font-size: 0.6rem;
+  text-transform: uppercase;
+  letter-spacing: 6px;
+  color: var(--accent-red);
+  margin-bottom: 30px;
+  opacity: 0.7;
+}
+
+.scene-story {
+  font-size: 1.2rem;
+  line-height: 2;
+  color: var(--text-primary);
+  margin-bottom: 50px;
+  min-height: 100px;
+  text-align: left;
+  width: 100%;
+  letter-spacing: 0.5px;
+}
+
+.choices-container {
+  display: flex;
+  gap: 20px;
+  width: 100%;
+  opacity: 0;
+  transform: translateY(15px);
+  transition: all 0.5s ease 0.3s;
+}
+
+.choices-container.visible {
+  opacity: 1;
+  transform: translateY(0);
+}
+
+.choice-btn {
+  flex: 1;
+  font-family: var(--font-story);
+  font-size: 1rem;
+  padding: 20px 24px;
+  background: linear-gradient(135deg, rgba(15,15,15,0.9) 0%, rgba(20,15,10,0.9) 100%);
+  border: 1px solid var(--border-subtle);
+  color: var(--text-primary);
+  cursor: pointer;
+  transition: all 0.4s ease;
+  text-align: left;
+  line-height: 1.5;
+  position: relative;
+  overflow: hidden;
+}
+
+.choice-btn::before {
+  content: '';
+  position: absolute;
+  left: 0; top: 0; bottom: 0;
+  width: 3px;
+  background: var(--accent-red);
+  opacity: 0;
+  transition: opacity 0.3s ease;
+}
+
+.choice-btn:hover {
+  border-color: var(--accent-red);
+  background: linear-gradient(135deg, rgba(139,0,0,0.08) 0%, rgba(20,15,10,0.95) 100%);
+  transform: translateX(4px);
+  box-shadow: -4px 0 20px rgba(139,0,0,0.15);
+}
+
+.choice-btn:hover::before { opacity: 1; }
+
+.choice-btn .choice-label {
+  font-family: var(--font-ui);
+  font-size: 0.6rem;
+  text-transform: uppercase;
+  letter-spacing: 3px;
+  color: var(--accent-amber-dim);
+  display: block;
+  margin-bottom: 6px;
+}
+
+/* ========== END SCREEN ========== */
+#end-screen {
+  display: none;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  max-width: 700px;
+}
+
+.fate-title {
+  font-family: var(--font-title);
+  font-size: 2.5rem;
+  margin-bottom: 30px;
+  letter-spacing: 3px;
+}
+
+.fate-title.death { color: var(--accent-red); text-shadow: 0 0 50px rgba(139,0,0,0.6); }
+.fate-title.survive { color: var(--accent-amber); text-shadow: 0 0 50px rgba(212,160,23,0.4); }
+.fate-title.cursed { color: #6a0dad; text-shadow: 0 0 50px rgba(106,13,173,0.4); }
+
+.fate-text {
+  font-size: 1.15rem;
+  line-height: 2;
+  color: var(--text-primary);
+  margin-bottom: 40px;
+}
+
+.end-buttons {
+  display: flex;
+  gap: 16px;
+  flex-wrap: wrap;
+  justify-content: center;
+}
+
+.end-btn {
+  font-family: var(--font-ui);
+  font-size: 0.8rem;
+  padding: 14px 30px;
+  border: 1px solid var(--border-subtle);
+  background: transparent;
+  color: var(--text-secondary);
+  cursor: pointer;
+  letter-spacing: 2px;
+  text-transform: uppercase;
+  transition: all 0.3s ease;
+}
+
+.end-btn:hover {
+  border-color: var(--accent-amber);
+  color: var(--accent-amber);
+  box-shadow: 0 0 20px rgba(212,160,23,0.15);
+}
+
+.end-btn.download-btn { border-color: var(--accent-amber-dim); color: var(--accent-amber); }
+.end-btn.restart-btn { border-color: var(--accent-red); color: var(--accent-red); }
+.end-btn.restart-btn:hover { border-color: var(--accent-red-glow); box-shadow: 0 0 20px rgba(139,0,0,0.2); }
+
+/* ========== AUDIO TOGGLE ========== */
+.audio-toggle {
+  position: fixed;
+  top: 20px;
+  right: 20px;
+  z-index: 100;
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  border: 1px solid var(--border-subtle);
+  background: rgba(10,10,10,0.8);
+  backdrop-filter: blur(10px);
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 1.1rem;
+  color: var(--text-dim);
+  transition: all 0.3s ease;
+}
+
+.audio-toggle:hover {
+  border-color: var(--accent-amber-dim);
+  color: var(--accent-amber);
+}
+
+.audio-toggle.active {
+  border-color: var(--accent-amber-dim);
+  color: var(--accent-amber);
+}
+
+/* ========== MOBILE SIDEBAR TOGGLE ========== */
+.sidebar-toggle {
+  display: none;
+  position: fixed;
+  top: 20px;
+  left: 20px;
+  z-index: 200;
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  border: 1px solid var(--border-subtle);
+  background: rgba(10,10,10,0.9);
+  cursor: pointer;
+  align-items: center;
+  justify-content: center;
+  font-size: 1.1rem;
+  color: var(--text-dim);
+  transition: all 0.3s ease;
+}
+
+.sidebar-toggle:hover {
+  border-color: var(--accent-amber-dim);
+  color: var(--accent-amber);
+}
+
+.sidebar-overlay {
+  display: none;
+  position: fixed;
+  inset: 0;
+  background: rgba(0,0,0,0.7);
+  z-index: 90;
+}
+
+/* ========== SCREEN TRANSITION ========== */
+.screen-fade-in {
+  animation: screenFadeIn 0.8s ease-out;
+}
+
+@keyframes screenFadeIn {
+  from { opacity: 0; transform: translateY(20px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+/* Blood drip decoration */
+.blood-drip {
+  position: fixed;
+  top: 0;
+  width: 3px;
+  background: linear-gradient(180deg, var(--accent-red) 0%, transparent 100%);
+  opacity: 0;
+  z-index: 3;
+  pointer-events: none;
+}
+
+/* ========== RESPONSIVE ========== */
+@media (max-width: 900px) {
+  .sidebar {
+    position: fixed;
+    left: 0;
+    top: 0;
+    z-index: 100;
+    transform: translateX(-100%);
+  }
+
+  .sidebar.open { transform: translateX(0); }
+
+  .sidebar-toggle { display: flex; }
+  .sidebar-overlay.active { display: block; }
+
+  .main-content { padding: 30px 20px; }
+
+  .title-text { font-size: 2rem; }
+
+  .typewriter-text { font-size: 1.1rem; }
+
+  .scene-story { font-size: 1.05rem; }
+
+  .choices-container { flex-direction: column; }
+
+  .fate-title { font-size: 1.8rem; }
+
+  .end-buttons { flex-direction: column; }
+}
+
+@media (max-width: 480px) {
+  .main-content { padding: 20px 16px; }
+  .title-text { font-size: 1.6rem; }
+  .typewriter-text { font-size: 1rem; }
+  .scene-story { font-size: 0.95rem; line-height: 1.8; }
+  .begin-btn { padding: 14px 36px; font-size: 1.1rem; }
+}
+
+/* ========== GLITCH EFFECT FOR DEATH ========== */
+.glitch {
+  animation: glitch 0.3s ease-in-out 3;
+}
+
+@keyframes glitch {
+  0% { transform: translate(0); filter: none; }
+  20% { transform: translate(-3px, 2px); filter: hue-rotate(90deg); }
+  40% { transform: translate(3px, -2px); filter: hue-rotate(-90deg); }
+  60% { transform: translate(-2px, -1px); filter: brightness(1.5); }
+  80% { transform: translate(2px, 1px); filter: hue-rotate(45deg); }
+  100% { transform: translate(0); filter: none; }
+}
+
+/* Heartbeat animation */
+.heartbeat { animation: heartbeat 1.5s ease-in-out infinite; }
+
+@keyframes heartbeat {
+  0%, 100% { transform: scale(1); }
+  14% { transform: scale(1.05); }
+  28% { transform: scale(1); }
+  42% { transform: scale(1.08); }
+  56% { transform: scale(1); }
+}
+
+/* Selection color */
+::selection { background: rgba(139,0,0,0.4); color: #fff; }
+</style>
+</head>
+<body>
+
+<!-- Background effects -->
+<div class="candle-overlay"></div>
+<canvas id="particle-canvas"></canvas>
+<div class="fog"></div>
+<div class="vignette"></div>
+
+<!-- Blood drips (decorative) -->
+<div class="blood-drip" style="left: 15%; height: 80px;"></div>
+<div class="blood-drip" style="left: 45%; height: 120px;"></div>
+<div class="blood-drip" style="left: 78%; height: 60px;"></div>
+
+<!-- Audio toggle -->
+<button class="audio-toggle" id="audio-toggle" aria-label="Toggle audio" title="Toggle Audio">🔇</button>
+
+<!-- Sidebar toggle (mobile) -->
+<button class="sidebar-toggle" id="sidebar-toggle" aria-label="Toggle story sidebar">📜</button>
+<div class="sidebar-overlay" id="sidebar-overlay"></div>
+
+<!-- App Layout -->
+<div class="app-container">
+  <!-- Sidebar: Your Story So Far -->
+  <aside class="sidebar" id="sidebar">
+    <div class="sidebar-header">
+      <h2>Your Story So Far</h2>
+    </div>
+    <div class="story-scroll" id="story-scroll">
+      <div style="color: var(--text-dim); font-family: var(--font-ui); font-size: 0.75rem; text-align: center; padding: 30px 10px; letter-spacing: 1px;">
+        Your journey has not yet begun...
+      </div>
+    </div>
+    <div class="sidebar-footer">
+      <div class="scene-counter" id="scene-counter">Scene 0 / 6</div>
+      <div class="progress-bar"><div class="progress-fill" id="progress-fill"></div></div>
+    </div>
+  </aside>
+
+  <!-- Main Content -->
+  <main class="main-content">
+
+    <!-- Opening Screen -->
+    <div id="opening-screen">
+      <h1 class="title-text">The Whispers of Wayanad</h1>
+      <p class="subtitle-text">An Interactive Horror Story</p>
+      <div class="typewriter-container">
+        <p class="typewriter-text" id="typewriter-text"><span class="typewriter-cursor"></span></p>
+      </div>
+      <button class="begin-btn" id="begin-btn" onclick="beginStory()">Enter the Forest</button>
+    </div>
+
+    <!-- Scene Screen -->
+    <div id="scene-screen">
+      <div class="scene-number" id="scene-number">Scene I</div>
+      <div class="scene-story" id="scene-story"></div>
+      <div class="choices-container" id="choices-container"></div>
+    </div>
+
+    <!-- End Screen -->
+    <div id="end-screen">
+      <div class="fate-title" id="fate-title">Your Fate</div>
+      <div class="fate-text" id="fate-text"></div>
+      <div class="end-buttons">
+        <button class="end-btn download-btn" onclick="downloadStory()">📥 Download Your Story</button>
+        <button class="end-btn restart-btn" onclick="restartStory()">🔄 Face the Forest Again</button>
+      </div>
+    </div>
+
+  </main>
+</div>
+
+<script>
+// ============================================================
+//  STORY TREE — Complete branching narrative
+// ============================================================
+const STORY_TREE = {
+  // ---- SCENE 1 ----
+  "scene_1": {
+    scene: 1,
+    text: "The GPS died three hours ago. Your phone — dead. The rental car ran out of fuel somewhere on the Wayanad Ghat road, and now you are deep in the Western Ghats. The canopy above is so thick that even moonlight cannot reach you. Every step crunches dead leaves, and something crunches back — a second later, a few meters behind. The air smells of wet earth and damp jasmine, the kind they use at funerals.",
+    choices: [
+      { text: "Follow the faint oil lamp flickering between the trees", next: "scene_2a" },
+      { text: "Walk toward the sound of flowing water", next: "scene_2b" }
+    ]
+  },
+
+  // ---- SCENE 2A — Oil lamp path ----
+  "scene_2a": {
+    scene: 2,
+    text: "You push through the undergrowth toward the light. It's a nilavilakku — an ancient brass oil lamp — sitting on a moss-covered stone platform. Around it, a crumbling stone wall traces the outline of what was once a temple. The carvings on the stone are grotesque: figures with too many arms, mouths open in silent screams. The lamp shouldn't be lit. No one has tended this place in decades. Yet the flame burns steady, gold and unwavering, as if waiting for you.",
+    choices: [
+      { text: "Step inside the ruined temple", next: "scene_3a" },
+      { text: "Take the lamp and continue through the forest", next: "scene_3b" }
+    ]
+  },
+
+  // ---- SCENE 2B — Water path ----
+  "scene_2b": {
+    scene: 2,
+    text: "You follow the sound of water downhill, branches whipping your face in the dark. You find a narrow stream, its water black as ink under the starless sky. On the other bank, half-hidden by hanging roots, you see a woman. She is standing perfectly still in a white mundu, her hair long enough to touch the ground. She is humming — an old lullaby your grandmother used to sing. She hasn't turned around yet. The stream between you feels impossibly cold against your ankles.",
+    choices: [
+      { text: "Call out to her", next: "scene_3c" },
+      { text: "Silently back away into the trees", next: "scene_3d" }
+    ]
+  },
+
+  // ---- SCENE 3A — Inside temple ----
+  "scene_3a": {
+    scene: 3,
+    text: "Inside, the air changes. It's warmer — wrong kind of warm, like breath on the back of your neck. Theyyam masks hang on every wall, their painted eyes gleaming in the lamplight. At the center sits a stone idol, small and dark, of a deity you don't recognize. It has six arms and a face that seems to shift when you look away. On the ground before it: fresh flowers. Red hibiscus. Someone was here minutes ago. Then you notice — the footprints in the dust lead TO the idol. None lead away.",
+    choices: [
+      { text: "Touch the idol and pray for safe passage", next: "scene_4a" },
+      { text: "Read the inscription carved into the base", next: "scene_4b" }
+    ]
+  },
+
+  // ---- SCENE 3B — Took the lamp ----
+  "scene_3b": {
+    scene: 3,
+    text: "You lift the brass lamp carefully. The moment your fingers close around it, every insect in the forest goes silent. The sudden absence of sound is deafening. You walk with the lamp ahead, its circle of light barely pushing back the dark. After ten minutes, you notice footprints in the mud — bare feet, human-shaped, but the toes point backward. They walk alongside your path, matching you step for step. When you stop, a new print appears, just ahead of where your light reaches.",
+    choices: [
+      { text: "Follow the backward footprints", next: "scene_4c" },
+      { text: "Set down the lamp and hide in the darkness", next: "scene_4d" }
+    ]
+  },
+
+  // ---- SCENE 3C — Called out to the woman ----
+  "scene_3c": {
+    scene: 3,
+    text: "\"Hello? Are you alright?\" Your voice cracks the silence like a stone through glass. She stops humming. For three horrible seconds, nothing happens. Then she turns. Her face is beautiful — impossibly, unnaturally beautiful. Her eyes are completely white, no pupils, no iris. She smiles, and the temperature drops so fast your breath comes out as fog. \"I've been waiting,\" she whispers, and her voice comes from every direction at once. \"They always come to the water.\" The stream around your feet begins to pull.",
+    choices: [
+      { text: "Let the current take you — resist nothing", next: "scene_4e" },
+      { text: "Grab the banyan roots and pull yourself to shore", next: "scene_4f" }
+    ]
+  },
+
+  // ---- SCENE 3D — Backed away from woman ----
+  "scene_3d": {
+    scene: 3,
+    text: "You step backward slowly, not daring to breathe. One step. Two. A twig cracks under your heel. Her humming stops. You freeze. Without turning, she speaks: \"Leaving already? But you only just arrived.\" Her voice is sweet, motherly, and ancient. From the corner of your vision, you see her hair begin to rise — not from wind, but as if each strand is alive, reaching for you like black tendrils. You run. The forest blurs around you. Behind you, not footsteps — but the sound of something dragging.",
+    choices: [
+      { text: "Climb the massive banyan tree ahead", next: "scene_4g" },
+      { text: "Find the old tribal path markers and follow them", next: "scene_4h" }
+    ]
+  },
+
+  // ---- SCENE 4A — Touched the idol ----
+  "scene_4a": {
+    scene: 4,
+    text: "Your hand touches cold stone and the world lurches. Your vision goes red, then black, then red again. Flashes — a village burning. Women wailing. A priest performing some ritual with blood and ash. You see yourself, but not as you are — as something else. Something with too many fingers. The idol grows warm. When you pull your hand away, there's a mark burned into your palm: the same six-armed figure. The masks on the walls are all facing you now. They weren't before.",
+    choices: [
+      { text: "Smash the idol and break the cycle", next: "scene_5_destroy" },
+      { text: "Accept the mark and walk out with new sight", next: "scene_5_cursed" }
+    ]
+  },
+
+  // ---- SCENE 4B — Read the inscription ----
+  "scene_4b": {
+    scene: 4,
+    text: "The inscription is in old Malayalam, barely legible. You trace the letters with your fingers and the words rise in your mind as if spoken. \"Whoever reads this has been chosen. She waits at the water. He waits in the trees. Do not let them join. Keep the lamp burning until dawn.\" You look at the oil lamp. Its flame has shrunk to a tiny blue point. A sound from outside — footsteps approaching. Then from the other side — more footsteps. They're converging. On the temple. On you.",
+    choices: [
+      { text: "Feed the lamp with anything that burns — keep it alive", next: "scene_5_guardian" },
+      { text: "Let the lamp die and face what comes", next: "scene_5_consumed" }
+    ]
+  },
+
+  // ---- SCENE 4C — Followed backward footprints ----
+  "scene_4c": {
+    scene: 4,
+    text: "The footprints lead to a clearing. In the center stands a jackfruit tree, ancient and massive, its trunk split open like a wound. Inside the split, hanging by threads of bark, are dozens of small cloth bundles — votive offerings, each one stained dark with something old. The backward footprints circle the tree seven times and then go straight up the trunk. Impossible. From the canopy above, a sound — not quite laughter, not quite weeping. Something drops beside you. A single white tooth, warm to the touch.",
+    choices: [
+      { text: "Place the oil lamp inside the split trunk as an offering", next: "scene_5_sacrifice" },
+      { text: "Circle the tree backward seven times to undo the ritual", next: "scene_5_reversal" }
+    ]
+  },
+
+  // ---- SCENE 4D — Hid in darkness ----
+  "scene_4d": {
+    scene: 4,
+    text: "You set the lamp down and press yourself against a tree, wrapping darkness around you like a blanket. For a while, nothing. Then, from where you placed the lamp, you hear breathing. Not yours. Something approaches the light. You can't see it clearly — just a shape, too tall and too thin, bending over the flame. It inhales, and the lamp goes out. In the absolute dark, you feel a hand — cold, with too many fingers — rest gently on your shoulder. \"Thank you,\" a voice whispers from a mouth level with the treetops. \"I couldn't find you while you held the light.\"",
+    choices: [
+      { text: "Stay perfectly still and don't breathe", next: "scene_5_frozen" },
+      { text: "Scream and run toward where you remember the road being", next: "scene_5_chase" }
+    ]
+  },
+
+  // ---- SCENE 4E — Let the current take you ----
+  "scene_4e": {
+    scene: 4,
+    text: "You stop fighting. The water is warm now — warm and thick, like blood. She walks toward you on its surface, her feet leaving ripples. She takes your face in her hands and her touch is electric, ancient, peaceful. \"So few choose willingly,\" she murmurs. The water rises to your chin. You feel the current pulling you under but also outward — away from yourself. Memories flash: childhood in your grandmother's house, the smell of sandalwood, temple bells. She's taking them. Each one, plucked like flowers.",
+    choices: [
+      { text: "Give her all your memories — let go completely", next: "scene_5_yakshi_embrace" },
+      { text: "Hold onto the memory of your name and resist", next: "scene_5_resist" }
+    ]
+  },
+
+  // ---- SCENE 4F — Grabbed the roots ----
+  "scene_4f": {
+    scene: 4,
+    text: "You lunge for the gnarled roots, pulling yourself from the stream's pull. The banyan roots wrap around your wrists — helpful, or binding? The woman screams. Not a human sound — it's the shriek of a thousand bats erupting at once. The forest shakes. Trees bend toward the stream as if bowing to her. But you're out of the water. She can't cross the root wall. \"These trees protect you tonight,\" she hisses. \"What will protect you tomorrow?\" Then she is gone. Just white mist where she stood. The roots release you. Ahead: an old hunting shack, its windows dark.",
+    choices: [
+      { text: "Enter the hunting shack and barricade the door", next: "scene_5_shack" },
+      { text: "Keep moving — don't trust any shelter in this forest", next: "scene_5_wander" }
+    ]
+  },
+
+  // ---- SCENE 4G — Climbed the banyan ----
+  "scene_4g": {
+    scene: 4,
+    text: "You throw yourself at the banyan, grabbing aerial roots and pulling upward. Your arms burn but terror is the best fuel. Thirty feet up, you wedge yourself into a crook between two massive branches. Below, the dragging sound grows closer. You see her now — crawling, her body bent at wrong angles, moving on elbows and heels, face turned up to the sky. Her hair trails behind her like a bridal train made of shadow. She reaches the base of the tree and begins to circle it. Once. Twice. With each circle, you feel the branch beneath you vibrate, as if the tree itself is breathing.",
+    choices: [
+      { text: "Cut the aerial root she's pulling on with your keys", next: "scene_5_fight" },
+      { text: "Close your eyes and recite every prayer you know", next: "scene_5_prayer" }
+    ]
+  },
+
+  // ---- SCENE 4H — Followed tribal markers ----
+  "scene_4h": {
+    scene: 4,
+    text: "You spot the markers — stacked stones with red vermillion marks, the kind Adivasi communities use to mark safe paths. You follow them, heart hammering. The dragging sound fades behind you. Three markers. Five. Eight. The path opens onto a small mud-walled settlement. Empty. Every door is open. Every hearth is cold, but the ash is fresh. In the center of the village, a large brass bell hangs from a bamboo frame. Tied to the bell's clapper: a handwritten note in trembling Malayalam. \"Do not ring it. She comes when it sounds.\"",
+    choices: [
+      { text: "Ring the bell — draw her out and end this", next: "scene_5_bell" },
+      { text: "Hide in the largest hut and wait for dawn", next: "scene_5_hide" }
+    ]
+  },
+
+  // ---- SCENE 5 VARIANTS (leading to endings) ----
+
+  "scene_5_destroy": {
+    scene: 5,
+    text: "You lift a stone and bring it down on the idol. It doesn't break — it screams. A sound beyond hearing, behind your eyes, inside your teeth. The masks explode off the walls. You swing again and again. On the fourth strike, the idol splits. Inside, something black and liquid pours out, hissing as it touches the temple floor. The stone walls crack. The ceiling begins to collapse. You run as the entire temple folds inward like a closing fist.",
+    choices: [
+      { text: "Run toward the treeline — don't look back", next: "end_escape_dawn" },
+      { text: "Wait at the rubble — the destruction will protect you", next: "end_buried" }
+    ]
+  },
+
+  "scene_5_cursed": {
+    scene: 5,
+    text: "You walk out of the temple with hands open. The mark throbs with your heartbeat — or something else's. The forest looks different now. You can see things. Shapes between the trees: translucent figures in white, walking old paths that no longer exist. The dead of this forest, going about their eternal routines. A woman milking a cow that isn't there. A child chasing a dog that won't come when called. They can see you too. One by one, they turn. One by one, they smile.",
+    choices: [
+      { text: "Walk with the spirits until you find the road", next: "end_marked_escape" },
+      { text: "Join them — you understand now, this is where you belong", next: "end_becomes_spirit" }
+    ]
+  },
+
+  "scene_5_guardian": {
+    scene: 5,
+    text: "You rip pages from your wallet — receipts, business cards, your boarding pass — and feed them to the lamp. The flame rises, gold and furious. The footsteps outside stop. Through the gaps in the stone walls, you see two figures on opposite sides: the woman in white, and something tall and bark-covered, barely distinguishable from the trees. They stare at each other across the temple. At you. The lamp is the barrier. You tear your shirt sleeve and feed it to the flame. Hours pass. The sky begins to pale.",
+    choices: [
+      { text: "Hold on until the first light touches the lamp", next: "end_dawn_guardian" },
+      { text: "The flame is dying — use your last resource, your hair", next: "end_sacrifice_dawn" }
+    ]
+  },
+
+  "scene_5_consumed": {
+    scene: 5,
+    text: "The flame gutters. Blue. Gold. Blue. Gone. The darkness that follows is total. You hear them meet in the center of the temple — the sound of two ancient things recognizing each other. No words, just a vibration you feel in your fillings, your bones, your blood. They are older than the temple. Older than the forest. You understand now: the inscription was a warning, but also an invitation. The chosen one keeps them apart. Without the lamp, without a guardian, they become something new. Something they haven't been in centuries.",
+    choices: [
+      { text: "You try to speak the inscription as a ward", next: "end_consumed" },
+      { text: "Surrender to the merging — become part of their union", next: "end_vessel" }
+    ]
+  },
+
+  "scene_5_sacrifice": {
+    scene: 5,
+    text: "You place the lamp inside the split trunk. The flame flares green — unnatural, beautiful. The cloth bundles begin to glow, each one containing something that was once alive with memory. The tree shudders and its wound begins to close around the lamp. From the canopy: laughter. Genuine, relieved, almost grateful. The footprints around the tree begin to sink, as if something heavy is ascending. A wind gusts through the clearing carrying the scent of temple incense you haven't smelled since childhood.",
+    choices: [
+      { text: "Follow the incense scent — it leads somewhere", next: "end_freed_spirit" },
+      { text: "Wait by the tree until the transformation is complete", next: "end_tree_guardian" }
+    ]
+  },
+
+  "scene_5_reversal": {
+    scene: 5,
+    text: "You walk backward around the tree, counting. The air resists you like water. By the fourth circle, the hanging bundles are glowing. By the sixth, they're screaming — tiny, muffled shrieks. On the seventh, everything stops. The bundles turn to ash. The footprints vanish. The tree splits wider and inside, pinned like a butterfly in a case, is a skeleton — small, dressed in rotting silk, a bride's jewelry still green on the bones. A Yakshi. Bound here, maybe a hundred years. Your reversal has set something free.",
+    choices: [
+      { text: "Run — you've unleashed something terrible", next: "end_unleashed" },
+      { text: "The Yakshi is grateful — accept her blessing", next: "end_blessed" }
+    ]
+  },
+
+  "scene_5_frozen": {
+    scene: 5,
+    text: "You don't move. Not a muscle. The hand on your shoulder tightens. You feel cold seep through your shirt, through your skin, into the muscle. It's reading you. Tasting you. \"You taste like the city,\" it says, disappointed. \"Like exhaust and ambition. Where is the fear? Give me the fear.\" Memories surface unbidden: your worst nightmares, childhood terrors, the thing you saw in the back seat through the rearview mirror that one night. It drinks each one. The hand loosens. \"Better,\" it sighs.",
+    choices: [
+      { text: "Give it everything — every fear you've ever had", next: "end_hollow" },
+      { text: "Show it a fear it hasn't tasted — the fear of being forgotten", next: "end_clever_escape" }
+    ]
+  },
+
+  "scene_5_chase": {
+    scene: 5,
+    text: "Your scream tears through the forest like a living thing. You run. Branches claw your face. The thing behind you doesn't run — it stretches. You hear it extending, tree to tree, its limbs cracking through the canopy above you. It's not chasing you. It's surrounding you, folding the forest around you like a fist. The trees ahead look familiar. That rock. That fallen log. You've been here before. You're running in circles. No — you're being run in circles.",
+    choices: [
+      { text: "Stop running — break the pattern", next: "end_circle_break" },
+      { text: "Keep running — you can outlast it until dawn", next: "end_endless_run" }
+    ]
+  },
+
+  "scene_5_yakshi_embrace": {
+    scene: 5,
+    text: "You let go. Every memory, every name, every face. She takes them gently, like removing petals from a flower. The water is warm. The world is dissolving. You feel centuries of loneliness flowing through her hands — she has been alone longer than empires have lasted. You are the first in decades to choose her willingly. The water closes over your head and you breathe it in like air. Under the surface, a whole world: a village, ghostly but beautiful, where the dead walk without sorrow.",
+    choices: [
+      { text: "Stay in the underwater village forever", next: "end_yakshi_kingdom" },
+      { text: "You've become something new — rise from the water as mist", next: "end_become_mist" }
+    ]
+  },
+
+  "scene_5_resist": {
+    scene: 5,
+    text: "Your name. You hold it like a coal in your chest, burning. She pulls harder. The water rushes. Your skin goes numb, then your fingers, then your arms. But the name stays. \"Stubborn,\" she hisses. The beauty drains from her face like water from a sink — underneath, something ancient and ravaged, shark-teeth in rows, eyes like deep-sea trenches. \"GIVE IT TO ME.\" The stream erupts around you. You hold. The name pulses like a heartbeat: yours, yours, yours. The first crack of dawn scissors across the sky.",
+    choices: [
+      { text: "Speak your name out loud — shatter her hold", next: "end_name_power" },
+      { text: "The dawn alone is enough — drag yourself to shore", next: "end_dawn_crawl" }
+    ]
+  },
+
+  "scene_5_shack": {
+    scene: 5,
+    text: "The shack smells of old smoke and animal skins. You barricade the door with a broken cot. Through the gaps in the bamboo walls, you see the mist crawling. Not drifting — crawling, with purpose, pressing against the walls. The shack groans. Something scratches the roof. Not claws — fingernails. Human fingernails, systematically testing every bamboo slat. A child's voice from beyond the wall: \"Chettan? Open the door, chettan. I'm cold.\" There is no child. You know this. The voice waits.",
+    choices: [
+      { text: "Don't respond. Push the cot harder against the door", next: "end_siege_dawn" },
+      { text: "Light a fire in the hearth — smoke drives spirits away", next: "end_fire_salvation" }
+    ]
+  },
+
+  "scene_5_wander": {
+    scene: 5,
+    text: "You keep walking. The woman's warning echoes. The forest thins slightly and you catch a glimpse of something: road reflectors, catching starlight. Civilization. You're close. But between you and the road, a field — waist-high grass, silver in the pre-dawn dark. The grass is moving against the wind. Not blowing — parting. Something is in the field, moving toward the road, moving toward the same spot you're heading for. Racing you.",
+    choices: [
+      { text: "Sprint for the road — get there before it does", next: "end_road_race" },
+      { text: "Wait for it to reach the road first, then follow", next: "end_patience" }
+    ]
+  },
+
+  "scene_5_fight": {
+    scene: 5,
+    text: "You dig your car keys from your pocket and saw at the aerial root she's pulling. The root is tough, fibrous, alive — it resists. She shrieks below, tripling her speed around the tree. The branch is shaking violently now. Bark splits under your thighs. The key cuts through and the root falls. She catches it — but it's dead now, disconnected. She screams at the severed end, then looks up at you with absolute fury, her face splitting open like a fruit, rows and rows of teeth in a mouth that extends too far.",
+    choices: [
+      { text: "Cut every root she reaches for — starve her connection", next: "end_root_war" },
+      { text: "Jump to another tree — the old banyans are connected", next: "end_canopy_escape" }
+    ]
+  },
+
+  "scene_5_prayer": {
+    scene: 5,
+    text: "You close your eyes and pour every prayer into the dark. Hanuman Chalisa. Gayatri Mantra. The Christian hymns from school. Old Malayalam folk prayers your grandmother murmured. You mix them all like cooking, throwing everything into the pot. The circling stops. Silence — then a sound like cracking ice. You open your eyes. She's standing at the base of the tree, looking up at you. She's not angry. She's crying. Black tears from white eyes. \"That lullaby,\" she whispers. \"My mother used to sing it.\"",
+    choices: [
+      { text: "Sing the lullaby again — let her remember who she was", next: "end_redemption" },
+      { text: "It's a trick — keep praying harder", next: "end_prayer_dawn" }
+    ]
+  },
+
+  "scene_5_bell": {
+    scene: 5,
+    text: "You grab the clapper and swing. The bell rings out — deep bronze, reverberating through the valley. Birds explode from trees. The forest floor trembles. The note holds, and holds, and holds, far longer than physics should allow. From every direction, they come. Not just the woman — dozens of shapes in white, emerging from trees, from the ground, from the air itself. A gathering. A court. And you, the one who rang the bell, have called them to session. The largest figure, ancient beyond measure, its face hidden behind matted hair, raises a hand for silence.",
+    choices: [
+      { text: "Speak to the court — plead for your life", next: "end_court_plea" },
+      { text: "Ring the bell again — drown them in sound", next: "end_bell_war" }
+    ]
+  },
+
+  "scene_5_hide": {
+    scene: 5,
+    text: "You crawl into the largest hut. Inside: a sleeping mat, a clay pot of water, and on the wall, charcoal drawings. Stick figures of people running. A large figure behind them. Hundreds of tally marks — someone counted nights here. The last mark is fresh. The clay pot is still sweating, cold. Someone was here hours ago. Under the sleeping mat, your fingers find a transistor radio, old and battered. It clicks on, static hissing. Through the static, a voice — not broadcast, coming from within the radio itself: \"Stay inside until the rooster crows. Do not answer the door, no matter who calls.\"",
+    choices: [
+      { text: "Obey the radio — trust the last survivor", next: "end_radio_obey" },
+      { text: "The radio is another trick — you need to find the last person", next: "end_search_survivor" }
+    ]
+  },
+
+  // ============================================================
+  //  ENDINGS (Scene 6 — Final Fates)
+  // ============================================================
+
+  // ------ DEATH ENDINGS ------
+  "end_buried": {
+    scene: 6, ending: true, fate: "death",
+    title: "Buried in Stone",
+    text: "The rubble does not protect you. It buries you. The temple's collapse was not destruction — it was digestion. The stones settle around you like teeth, and the ground swallows you inch by inch. They will find the ruins a hundred years from now and wonder about the extra skeleton among the ancient ones. The idol is whole again. It always is."
+  },
+  "end_consumed": {
+    scene: 6, ending: true, fate: "death",
+    title: "Devoured by the Dark",
+    text: "The inscription dies on your lips. Words have no power once the lamp is dead — they're just noise. The two ancient things merge, and the temple fills with a presence so vast it has weight, pressure, density. Your bones compress. Your skin tightens. In the morning, the temple stands empty. A new mask hangs on the wall. It has your face."
+  },
+  "end_vessel": {
+    scene: 6, ending: true, fate: "cursed",
+    title: "The Vessel",
+    text: "You open yourself to the merging and they pour in — both of them, fire and water, rage and longing. Your body becomes the temple, the meeting place. You walk out into the dawn with too many voices in your head and too many shadows trailing behind you. You are no longer lost. You are the reason others get lost. The forest of Wayanad has a new guardian. It hungers."
+  },
+  "end_endless_run": {
+    scene: 6, ending: true, fate: "death",
+    title: "Running Still",
+    text: "You cannot stop. Your legs have stopped obeying you — they belong to the circle now. Round and round through the same trees, the same rocks, the same fallen log. They find your body seven weeks later, walking. Still walking. Heart long stopped, eyes dried to paper, but legs still moving. The forest path you carved in your endless loop is now known to locals as the Devil's Track. No one walks it after dark."
+  },
+  "end_yakshi_kingdom": {
+    scene: 6, ending: true, fate: "cursed",
+    title: "The Underwater Court",
+    text: "You live — if this can be called living. The village beneath the water is beautiful and terrible. The dead here don't remember being alive. They farm phantom rice, pray at submerged temples, love and fight and feast. You join them. Years pass like water. Sometimes, at the surface, a traveler drops a coin and you catch it, translating it into memory. Your name is long forgotten. But you are not unhappy. That might be the worst part."
+  },
+  "end_unleashed": {
+    scene: 6, ending: true, fate: "death",
+    title: "The Unbound",
+    text: "The freed Yakshi does not thank you. She stretches — a hundred years of cramped bones, of hunger delayed. You are the first warm thing she has touched in a century. The last thing you see is her true form: not the skeleton, not the beautiful woman, but something between — all jaw, all hunger, wearing beauty like a mask that keeps slipping. The forest erases you. Not just your body. Your name vanishes from records. Your face fades from photographs. You were never born."
+  },
+  "end_hollow": {
+    scene: 6, ending: true, fate: "cursed",
+    title: "The Hollow One",
+    text: "You give it everything. Every fear. Every nightmare. Every dark childhood memory. The thing releases you with a satisfied sigh and melts into the trees. You stumble out of the forest at dawn, found by a search party. You are alive. But you cannot scream at horror movies. Cannot flinch at loud sounds. Cannot feel the chill of being watched. You have lost the ability to be afraid. And in losing fear, you have lost something essentially human. You walk through the world numb, a hollow thing wearing the shape of a person."
+  },
+  "end_become_mist": {
+    scene: 6, ending: true, fate: "cursed",
+    title: "Mist of Wayanad",
+    text: "You rise from the water as mist — neither alive nor dead, neither human nor spirit. You drift through the forest for centuries, watching the world change from between the trees. New roads cut through. Cell towers rise. But the forest remembers, and you remember with it. On misty mornings, travelers on the Wayanad Ghat road see a figure in the fog and feel a cold hand on their mirror. You don't mean harm. You've just forgotten how to be anything but cold."
+  },
+  "end_bell_war": {
+    scene: 6, ending: true, fate: "death",
+    title: "The Final Toll",
+    text: "The second ring shatters the court's patience. They do not discuss your fate. The ancient one lifts its other hand and the bell cracks — the bronze splits, and the sound that escapes is not ringing but screaming. Every spirit in the forest screams through that crack. The sound enters you through your ears, your pores, your open mouth. They find the bell a month later, cracked and silent. Inside its hollow: a handful of teeth. Your teeth."
+  },
+  "end_search_survivor": {
+    scene: 6, ending: true, fate: "death",
+    title: "The Bait",
+    text: "You leave the hut. The radio was not a trick — it was genuine. The last survivor left it as a final gift. But you didn't listen. The village is empty because the village is the trap. The doors are open because the things pretending to be walls need you to feel safe before they close. The huts lean inward. The bamboo walls seal shut. The village contracts like a stomach. And swallows."
+  },
+
+  // ------ SURVIVAL ENDINGS ------
+  "end_escape_dawn": {
+    scene: 6, ending: true, fate: "survive",
+    title: "First Light",
+    text: "You run as the temple collapses behind you, stones falling like rain. The crash echoes through the forest and something shrieks — not from the rubble but from the sky, from the trees, from everywhere. And then: silence. Real silence. And then: birdsong. Dawn breaks gold and pink over the canopy. The road is fifty meters ahead. An KSRTC bus rumbles past in the distance. You flag it down, shaking, bleeding, alive. The driver looks at you like he's seen a ghost. He hasn't. He's seen someone who outran one."
+  },
+  "end_dawn_guardian": {
+    scene: 6, ending: true, fate: "survive",
+    title: "The Last Guardian",
+    text: "The flame holds. It barely holds — a whisper of fire on a thread of shirt fabric. But it holds. When the first ray of sunlight touches the temple floor, the two figures outside shriek and dissolve like smoke. The lamp flame surges, golden and strong, then goes out. You sit in the empty temple, dawn painting the walls amber. You survived a night as the guardian of a barrier older than memory. You walk out into morning. But you come back. Every year, on the anniversary. The lamp needs tending."
+  },
+  "end_sacrifice_dawn": {
+    scene: 6, ending: true, fate: "survive",
+    title: "The Price of Dawn",
+    text: "You cut your hair with shaking hands and feed it to the dying flame. It catches — hair burns fast. But fast enough. The flame roars white for three seconds and then dawn arrives like an answer. The figures vanish. You stagger out bald, burned, exhausted. Alive. A tribal elder finds you at noon, wandering the road. She looks at the temple behind you and her face goes still. \"You kept the lamp,\" she whispers. \"We thought there were no more guardians.\" She gives you chai. It's the best you've ever tasted."
+  },
+  "end_clever_escape": {
+    scene: 6, ending: true, fate: "survive",
+    title: "The Fear It Cannot Taste",
+    text: "You think of the worst fear of all: being forgotten. Not death, not pain — oblivion. Being erased from everyone's memory. Never having mattered. The thing recoils. This fear tastes like nothing — like anti-food, like a void it cannot digest. It releases you with a sound like choking. You fall to the ground. When you look up, it's gone, and the first light of dawn is filtering through the trees. You walk to the road on shaking legs. You will matter. You will be remembered. That fear saved your life."
+  },
+  "end_name_power": {
+    scene: 6, ending: true, fate: "survive",
+    title: "The Power of a Name",
+    text: "You speak your name. You SHOUT it. It rings through the forest like a bell, like a declaration of existence. She screams and the water explodes upward, then crashes down. When it settles, the stream is just a stream. The woman is gone. Dawn is breaking. You crawl to shore, gasping, fingers digging into mud. You are freezing, soaked, scratched, and utterly alive. Your name pulses in your chest like a second heartbeat. You will never forget its power. Names are older than monsters."
+  },
+  "end_dawn_crawl": {
+    scene: 6, ending: true, fate: "survive",
+    title: "Crawling to Light",
+    text: "Dawn peels the sky open and she hisses, dissolving into the water like sugar. You drag yourself to shore, half-drowned, missing patches of memory like missing teeth. You can't remember your childhood pet's name. Your mother's laugh is gone. But your name holds. You are alive. On the roadside, a bus stop. You sit there for two hours before a bus comes. The driver doesn't ask why you're soaked and crying. In Kerala, the forest has always taken and returned. He's seen worse. Or rather — he's seen survivors."
+  },
+  "end_siege_dawn": {
+    scene: 6, ending: true, fate: "survive",
+    title: "The Long Night",
+    text: "You don't answer. Not for the child. Not for the woman who sounds like your mother. Not for the old man who calls you by name. You push the cot against the door until your arms give out. The scratching becomes pounding. The pounding becomes silence. Silence becomes birdsong. Dawn. The hut is surrounded by footprints — hundreds of them, circling, circling. But none crossed the threshold. You walk out into golden morning, past the footprints, past the dead village, to a road where a milk truck is beginning its rounds. You never look back."
+  },
+  "end_fire_salvation": {
+    scene: 6, ending: true, fate: "survive",
+    title: "Sacred Smoke",
+    text: "The hearth catches. Old wood, dry tinder. Smoke fills the hut and pours through the bamboo walls. The scratching stops. The child's voice stops. The mist peels away from the walls like it's been burned. You feed the fire through the night, coughing, eyes streaming, smoke stinging every wound. But the smoke is holy. It's the oldest ward there is. When dawn comes, the fire is ash, but you are alive. Outside: clear skies, bird calls, a dirt road leading to a highway. You will never complain about campfire smoke again."
+  },
+  "end_road_race": {
+    scene: 6, ending: true, fate: "survive",
+    title: "The Last Sprint",
+    text: "You run. The grass whips your legs, the thing in the field surges toward the same point. You see it now — low, dark, wrong. It's fast. You're faster. Barely. Your feet hit asphalt. Headlights blind you — a truck, horn blaring, swerving. You dive to the side as it passes. Behind you, the grass goes still. The thing stops at the road's edge, like a dog at a property line. The road is older than the forest. Older than the thing. It cannot cross. You lie on the warm asphalt, laughing and crying, as dawn bruises the sky orange."
+  },
+  "end_radio_obey": {
+    scene: 6, ending: true, fate: "survive",
+    title: "The Rooster's Crow",
+    text: "You listen. Hours pass. They call at the door — a father, a friend, your own voice. You don't answer. The radio plays static that sounds almost like music. At 5:47 AM, a rooster crows from somewhere — impossible, there are no roosters in this dead village. But it crows, and at the sound, the walls relax. The air lightens. Dawn. You step outside to find the village exactly as empty as before — but peaceful now. On the sleeping mat, where the radio was, a single fresh marigold. Someone is watching over this place. You walk to the road and don't look back."
+  },
+  "end_patience": {
+    scene: 6, ending: true, fate: "survive",
+    title: "Patience and Dawn",
+    text: "You wait. The thing reaches the road and... melts. Dissolves into the grass like it was never there. A trick. A test. The road was always safe — it just didn't want you to know that. You step through the grass at dawn, dew on your ankles, and reach the highway. A chai stall is opening. The owner gives you tea and looks at the forest behind you. \"Lost in the night?\" she asks. You nod. She doesn't look surprised. \"Many go in,\" she says, pouring you a second cup. \"Not all come out. Drink. You're safe now.\""
+  },
+
+  // ------ SPECIAL ENDINGS ------
+  "end_marked_escape": {
+    scene: 6, ending: true, fate: "cursed",
+    title: "The Marked One",
+    text: "The spirits guide you to the road, smiling, waving. You emerge at dawn with the mark still burning on your palm. You are alive. But you are changed. At night, you see them — the dead of every place you visit. In train stations. In hospitals. In your office. They wave. They smile. They want to talk. You can never tell anyone. The mark won't let you. You live a long life, surrounded by the invisible dead, a bridge between worlds you never asked to cross."
+  },
+  "end_becomes_spirit": {
+    scene: 6, ending: true, fate: "cursed",
+    title: "One of Them",
+    text: "You sit down among them. Cross-legged, peaceful. The mark consumes you slowly — not painfully, but thoroughly. Your body doesn't die; it translates. Skin to fog. Bone to moonlight. Memory to the whisper of leaves. You join the eternal village, walking old paths through an ancient forest. Your family searches for months. They never find you. But on quiet nights, travelers on the Ghat road hear one more voice in the wind, speaking a language that sounds almost like their own."
+  },
+  "end_freed_spirit": {
+    scene: 6, ending: true, fate: "survive",
+    title: "The Freed One",
+    text: "The incense leads you through the forest like a hand on your shoulder. The trees part. The path clears. By dawn, you're on the highway, smelling of temple smoke and ancient gratitude. The spirit in the tree was not malevolent — it was trapped. Your offering freed it. In your pocket, you find a single gold coin, old and heavy, stamped with a script no living person can read. You keep it. On bad days, it grows warm. You are never lost again. Ever. Even without GPS. The forest remembers the one who showed it mercy."
+  },
+  "end_tree_guardian": {
+    scene: 6, ending: true, fate: "cursed",
+    title: "Rooted",
+    text: "You sit. The tree closes around the lamp, and the clearing fills with warmth. You feel roots beneath you — not the tree's, yours. Your feet are sinking into the mud, into the earth, anchoring. By the time you realize what's happening, it's too late. But it doesn't hurt. It feels like coming home. You become a new tree in the clearing, small at first, then vast. The freed spirit tends your branches. Travelers rest in your shade and feel unexplainably safe. You are alive. Just not in a way anyone would recognize."
+  },
+  "end_blessed": {
+    scene: 6, ending: true, fate: "survive",
+    title: "The Yakshi's Gift",
+    text: "The skeleton crumbles to dust, and from the dust, a warmth — a gratitude so deep it has weight. Something brushes your cheek. A kiss, cold as moonlight. In your pocket, your dead phone lights up. Full signal. GPS working. The path to the road appears in your maps like it was always there. You walk out of the forest as the sun rises, unscratched, unhurt, carrying the scent of jasmine. Women will find you inexplicably attractive for the rest of your life. The Yakshi's last gift. A strange blessing from a strange god."
+  },
+  "end_root_war": {
+    scene: 6, ending: true, fate: "survive",
+    title: "Victor in the Canopy",
+    text: "You cut root after root, raining severed lifelines down on her. Each one weakens her connection to the tree, to the earth, to this plane. She shrinks, fading, becoming translucent. By the time dawn arrives, she's nothing but a wisp of mist at the tree's base. You climb down, exhausted, hands bleeding from bark and keys. Your car keys are ruined. You don't care. You walk to the road on legs made of pure adrenaline and gratitude for daylight."
+  },
+  "end_canopy_escape": {
+    scene: 6, ending: true, fate: "survive",
+    title: "Above the Darkness",
+    text: "You leap from branch to branch, the old banyans connected by a highway of aerial roots. She follows on the ground, screaming. But you're above her now — above the mist, above the reach of things that crawl. The canopy highway leads you east, toward the lightening sky. By the time you drop to the ground, you're on the edge of a tea plantation, workers beginning their dawn shift. They find you in a tree, shaking. They give you tea and stare. \"First time in the forest at night?\" someone asks. \"Last,\" you reply."
+  },
+  "end_redemption": {
+    scene: 6, ending: true, fate: "survive",
+    title: "Lullaby for the Lost",
+    text: "You sing. Your voice cracks and wavers, but the melody is true — the same lullaby, passed from grandmother to mother to you. She listens. Her body straightens. The broken angles heal. The shark-teeth recede. For a moment, she looks like what she was before — a young woman, someone's daughter, lost long ago in these same woods. \"Thank you,\" she whispers. She dissolves into jasmine-scented mist. The banyan tree blooms — white flowers, out of season, impossible. You climb down to a dawn that smells like your grandmother's house."
+  },
+  "end_prayer_dawn": {
+    scene: 6, ending: true, fate: "survive",
+    title: "All the Gods Answer",
+    text: "You pray harder. Every tradition, every language, every god you've ever heard of. The forest echoes with an ecumenical assault of devotion. She screams once more, but it's weaker now. Dawn comes like an answer to prayer — which, in this case, it literally is. She vanishes with the darkness, leaving only claw marks in the bark. You climb down at sunrise, hoarse, trembling, alive. A church, a temple, and a mosque are all within walking distance of the road. You visit all three."
+  },
+  "end_court_plea": {
+    scene: 6, ending: true, fate: "survive",
+    title: "The Spirit Court's Mercy",
+    text: "You speak. Not with bravery — with honesty. You tell them you are lost. Afraid. That you didn't mean to trespass. The ancient one listens. The court murmurs like wind through leaves. A verdict, delivered in a language older than Tamil: you may leave. You walked their land without malice. But you may never return after dark. If you do, they will not judge again. You nod and walk. The forest guides you — branches lifting, roots flattening. You reach the road at dawn with a story no one will ever believe."
+  },
+  "end_circle_break": {
+    scene: 6, ending: true, fate: "survive",
+    title: "Breaking the Loop",
+    text: "You stop. You sit down on the familiar fallen log and close your eyes. The thing contracts around you, confused. It needs you to run. Without motion, there is no circle. Without the circle, there is no trap. You sit. You breathe. You wait. Hours pass. Dawn creeps in, gray then gold. The thing recedes like a tide, pouring back into the spaces between trees. You stand, walk in a straight line — east, toward the sun — and reach a road in twenty minutes. It was always twenty minutes away."
+  },
+
+  "end_resistance_escape": {
+    scene: 6, ending: true, fate: "survive",
+    title: "Escaping the Current",
+    text: "You break free of the water's grip and crawl, gasping, onto the muddy bank. The woman in white stares at you from the stream, neck twisted at an impossible angle, face flickering between beauty and something far worse. You don't stop. You run, soaked and freezing, until you hit asphalt. A passing auto-rickshaw picks you up. The driver crosses himself when he sees where you came from. 'That stream,' he says, 'doesn't exist on any map.' He drives you to safety without another word."
+  },
+};
+
+// ============================================================
+//  GAME STATE
+// ============================================================
+let currentScene = null;
+let storyLog = [];
+let sceneCount = 0;
+let audioCtx = null;
+let audioPlaying = false;
+let audioNodes = [];
+let particlesActive = false;
+
+// ============================================================
+//  TYPEWRITER EFFECT
+// ============================================================
+const openingLines = [
+  "You are lost.",
+  "It is 2 AM.",
+  "The trees are watching."
+];
+
+async function typewriterEffect() {
+  const el = document.getElementById('typewriter-text');
+  el.innerHTML = '';
+  
+  for (let i = 0; i < openingLines.length; i++) {
+    const line = openingLines[i];
+    for (let j = 0; j < line.length; j++) {
+      el.innerHTML = el.textContent + line[j] + '<span class="typewriter-cursor"></span>';
+      await sleep(60 + Math.random() * 40);
+    }
+    if (i < openingLines.length - 1) {
+      el.innerHTML = el.textContent + '<br>';
+      await sleep(400);
+    }
+  }
+  
+  // Show begin button
+  setTimeout(() => {
+    document.getElementById('begin-btn').classList.add('visible');
+  }, 500);
+}
+
+function sleep(ms) { return new Promise(r => setTimeout(r, ms)); }
+
+// ============================================================
+//  STORY ENGINE
+// ============================================================
+function beginStory() {
+  document.getElementById('opening-screen').style.display = 'none';
+  document.getElementById('scene-screen').style.display = 'flex';
+  document.getElementById('scene-screen').classList.add('screen-fade-in');
+  
+  // Start with scene 1
+  loadScene('scene_1');
+  
+  // Clear sidebar placeholder
+  document.getElementById('story-scroll').innerHTML = '';
+  
+  // Start audio if not already
+  if (!audioPlaying) toggleAudio();
+  
+  // Animate blood drips
+  animateBloodDrips();
+}
+
+async function loadScene(sceneId) {
+  const scene = STORY_TREE[sceneId];
+  if (!scene) return;
+  
+  currentScene = sceneId;
+  sceneCount = scene.scene;
+  
+  // Update progress
+  document.getElementById('scene-counter').textContent = `Scene ${sceneCount} / 6`;
+  document.getElementById('progress-fill').style.width = `${(sceneCount / 6) * 100}%`;
+  
+  // Check if ending
+  if (scene.ending) {
+    showEnding(scene);
+    return;
+  }
+  
+  // Update scene number
+  const numerals = ['I', 'II', 'III', 'IV', 'V', 'VI'];
+  document.getElementById('scene-number').textContent = `Scene ${numerals[scene.scene - 1] || scene.scene}`;
+  
+  // Typewriter for scene text
+  const storyEl = document.getElementById('scene-story');
+  storyEl.innerHTML = '';
+  
+  // Hide choices during typing
+  const choicesEl = document.getElementById('choices-container');
+  choicesEl.classList.remove('visible');
+  
+  // Type out the story
+  await typeText(storyEl, scene.text);
+  
+  // Show choices
+  choicesEl.innerHTML = '';
+  scene.choices.forEach((choice, idx) => {
+    const btn = document.createElement('button');
+    btn.className = 'choice-btn';
+    btn.innerHTML = `<span class="choice-label">Choice ${idx === 0 ? 'A' : 'B'}</span>${choice.text}`;
+    btn.onclick = () => makeChoice(sceneId, choice, idx);
+    choicesEl.appendChild(btn);
+  });
+  
+  setTimeout(() => choicesEl.classList.add('visible'), 200);
+  
+  // Add to story log in sidebar
+  addToSidebar(scene.scene, scene.text, null);
+  
+  // Apply screen fade
+  document.getElementById('scene-screen').classList.remove('screen-fade-in');
+  void document.getElementById('scene-screen').offsetWidth;
+  document.getElementById('scene-screen').classList.add('screen-fade-in');
+}
+
+async function typeText(el, text) {
+  const words = text.split(' ');
+  let html = '';
+  for (let i = 0; i < words.length; i++) {
+    html += (i > 0 ? ' ' : '') + words[i];
+    el.innerHTML = html + '<span class="typewriter-cursor"></span>';
+    await sleep(30 + Math.random() * 20);
+  }
+  el.textContent = text;
+}
+
+function makeChoice(sceneId, choice, idx) {
+  // Record choice in sidebar
+  const entries = document.querySelectorAll('.story-entry');
+  if (entries.length > 0) {
+    const lastEntry = entries[entries.length - 1];
+    const choiceDiv = document.createElement('div');
+    choiceDiv.className = 'choice-made';
+    choiceDiv.textContent = `You chose: ${choice.text}`;
+    lastEntry.appendChild(choiceDiv);
+  }
+  
+  // Add to story log
+  storyLog.push({
+    scene: STORY_TREE[sceneId].scene,
+    text: STORY_TREE[sceneId].text,
+    choice: choice.text
+  });
+  
+  // Load next scene
+  loadScene(choice.next);
+}
+
+function addToSidebar(sceneNum, text, choiceText) {
+  const scroll = document.getElementById('story-scroll');
+  const entry = document.createElement('div');
+  entry.className = 'story-entry';
+  
+  const numerals = ['I', 'II', 'III', 'IV', 'V', 'VI'];
+  entry.innerHTML = `
+    <div class="scene-label">Scene ${numerals[sceneNum - 1] || sceneNum}</div>
+    <div class="scene-text">${text}</div>
+  `;
+  
+  scroll.appendChild(entry);
+  scroll.scrollTop = scroll.scrollHeight;
+}
+
+// ============================================================
+//  ENDING
+// ============================================================
+async function showEnding(scene) {
+  document.getElementById('scene-screen').style.display = 'none';
+  document.getElementById('end-screen').style.display = 'flex';
+  document.getElementById('end-screen').classList.add('screen-fade-in');
+  
+  const titleEl = document.getElementById('fate-title');
+  titleEl.textContent = scene.title;
+  titleEl.className = 'fate-title ' + scene.fate;
+  
+  const textEl = document.getElementById('fate-text');
+  textEl.innerHTML = '';
+  await typeText(textEl, scene.text);
+  
+  // Record final scene
+  storyLog.push({ scene: scene.scene, text: scene.text, choice: null, ending: true, title: scene.title });
+  addToSidebar(scene.scene, scene.text);
+  
+  // Death effects
+  if (scene.fate === 'death') {
+    startRedParticles();
+    document.body.classList.add('glitch');
+    setTimeout(() => document.body.classList.remove('glitch'), 1000);
+  }
+  
+  // Cursed effects
+  if (scene.fate === 'cursed') {
+    startPurpleParticles();
+  }
+  
+  // Update progress
+  document.getElementById('progress-fill').style.width = '100%';
+  document.getElementById('scene-counter').textContent = 'Story Complete';
+}
+
+function downloadStory() {
+  let text = "═══════════════════════════════════════\n";
+  text += "  THE WHISPERS OF WAYANAD\n";
+  text += "  An Interactive Horror Story\n";
+  text += "═══════════════════════════════════════\n\n";
+  text += "Opening:\nYou are lost. It is 2 AM. The trees are watching.\n\n";
+  
+  storyLog.forEach((entry, i) => {
+    text += `--- Scene ${entry.scene} ---\n`;
+    text += entry.text + "\n";
+    if (entry.choice) text += `\n> Your choice: ${entry.choice}\n`;
+    if (entry.ending) text += `\n★ FATE: ${entry.title}\n`;
+    text += "\n";
+  });
+  
+  text += "\n═══════════════════════════════════════\n";
+  text += "  Generated by The Whispers of Wayanad\n";
+  text += "  " + new Date().toLocaleDateString() + "\n";
+  text += "═══════════════════════════════════════\n";
+  
+  const blob = new Blob([text], { type: 'text/plain' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = 'whispers_of_wayanad_story.txt';
+  a.click();
+  URL.revokeObjectURL(a.href);
+}
+
+function restartStory() {
+  storyLog = [];
+  sceneCount = 0;
+  currentScene = null;
+  
+  document.getElementById('end-screen').style.display = 'none';
+  document.getElementById('scene-screen').style.display = 'none';
+  document.getElementById('opening-screen').style.display = 'flex';
+  
+  document.getElementById('story-scroll').innerHTML = `
+    <div style="color: var(--text-dim); font-family: var(--font-ui); font-size: 0.75rem; text-align: center; padding: 30px 10px; letter-spacing: 1px;">
+      Your journey has not yet begun...
+    </div>
+  `;
+  
+  document.getElementById('progress-fill').style.width = '0%';
+  document.getElementById('scene-counter').textContent = 'Scene 0 / 6';
+  
+  stopParticles();
+  typewriterEffect();
+}
+
+// ============================================================
+//  PARTICLE EFFECTS
+// ============================================================
+const canvas = document.getElementById('particle-canvas');
+const ctx = canvas.getContext('2d');
+let particles = [];
+let particleAnimId = null;
+
+function resizeCanvas() {
+  canvas.width = window.innerWidth;
+  canvas.height = window.innerHeight;
+}
+window.addEventListener('resize', resizeCanvas);
+resizeCanvas();
+
+// Ambient floating particles (always on)
+function initAmbientParticles() {
+  for (let i = 0; i < 30; i++) {
+    particles.push({
+      x: Math.random() * canvas.width,
+      y: Math.random() * canvas.height,
+      size: Math.random() * 2 + 0.5,
+      speedX: (Math.random() - 0.5) * 0.3,
+      speedY: -Math.random() * 0.5 - 0.1,
+      opacity: Math.random() * 0.3 + 0.1,
+      color: 'ambient',
+      life: Infinity
+    });
+  }
+  animateParticles();
+}
+
+function startRedParticles() {
+  particlesActive = true;
+  for (let i = 0; i < 80; i++) {
+    particles.push({
+      x: Math.random() * canvas.width,
+      y: canvas.height + Math.random() * 50,
+      size: Math.random() * 4 + 1,
+      speedX: (Math.random() - 0.5) * 2,
+      speedY: -Math.random() * 3 - 1,
+      opacity: Math.random() * 0.8 + 0.2,
+      color: 'red',
+      life: 200 + Math.random() * 200
+    });
+  }
+}
+
+function startPurpleParticles() {
+  particlesActive = true;
+  for (let i = 0; i < 60; i++) {
+    particles.push({
+      x: canvas.width / 2 + (Math.random() - 0.5) * 300,
+      y: canvas.height / 2 + (Math.random() - 0.5) * 300,
+      size: Math.random() * 3 + 1,
+      speedX: (Math.random() - 0.5) * 1.5,
+      speedY: (Math.random() - 0.5) * 1.5,
+      opacity: Math.random() * 0.6 + 0.2,
+      color: 'purple',
+      life: 300 + Math.random() * 200
+    });
+  }
+}
+
+function stopParticles() {
+  particlesActive = false;
+  particles = particles.filter(p => p.color === 'ambient');
+}
+
+function animateParticles() {
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+  
+  particles = particles.filter(p => {
+    p.x += p.speedX;
+    p.y += p.speedY;
+    p.life--;
+    
+    if (p.life <= 0) return false;
+    if (p.color === 'ambient') {
+      if (p.y < -10) p.y = canvas.height + 10;
+      if (p.x < -10) p.x = canvas.width + 10;
+      if (p.x > canvas.width + 10) p.x = -10;
+    }
+    
+    let color;
+    let opacity = p.opacity;
+    if (p.life < 50 && p.life !== Infinity) opacity *= p.life / 50;
+    
+    switch(p.color) {
+      case 'red': color = `rgba(200, 20, 20, ${opacity})`; break;
+      case 'purple': color = `rgba(130, 20, 200, ${opacity})`; break;
+      default: color = `rgba(180, 140, 80, ${opacity * 0.5})`;
+    }
+    
+    ctx.beginPath();
+    ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
+    ctx.fillStyle = color;
+    ctx.fill();
+    
+    // Glow
+    if (p.color !== 'ambient') {
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, p.size * 3, 0, Math.PI * 2);
+      ctx.fillStyle = color.replace(/[\d.]+\)$/, `${opacity * 0.15})`);
+      ctx.fill();
+    }
+    
+    return true;
+  });
+  
+  particleAnimId = requestAnimationFrame(animateParticles);
+}
+
+// ============================================================
+//  BLOOD DRIP ANIMATION
+// ============================================================
+function animateBloodDrips() {
+  document.querySelectorAll('.blood-drip').forEach((drip, i) => {
+    setTimeout(() => {
+      drip.style.transition = 'opacity 2s ease';
+      drip.style.opacity = '0.4';
+      setTimeout(() => {
+        drip.style.opacity = '0';
+      }, 3000 + Math.random() * 2000);
+    }, i * 2000 + Math.random() * 3000);
+  });
+  
+  // Repeat
+  setTimeout(animateBloodDrips, 12000);
+}
+
+// ============================================================
+//  WEB AUDIO — IMMERSIVE HORROR FOREST SOUNDSCAPE
+// ============================================================
+let masterGain = null;
+let convolver = null;
+let compressor = null;
+let audioTimers = [];
+
+function initAudio() {
+  audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+}
+
+// Create a convincing reverb impulse response
+function createReverbIR(duration, decay) {
+  const length = audioCtx.sampleRate * duration;
+  const ir = audioCtx.createBuffer(2, length, audioCtx.sampleRate);
+  for (let ch = 0; ch < 2; ch++) {
+    const data = ir.getChannelData(ch);
+    for (let i = 0; i < length; i++) {
+      data[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / length, decay);
+    }
+  }
+  return ir;
+}
+
+// Generate brown noise (smoother, deeper than white noise — like real wind)
+function createBrownNoiseBuffer(seconds) {
+  const length = audioCtx.sampleRate * seconds;
+  const buffer = audioCtx.createBuffer(2, length, audioCtx.sampleRate);
+  for (let ch = 0; ch < 2; ch++) {
+    const data = buffer.getChannelData(ch);
+    let last = 0;
+    for (let i = 0; i < length; i++) {
+      const white = Math.random() * 2 - 1;
+      data[i] = (last + 0.02 * white) / 1.02;
+      last = data[i];
+      data[i] *= 3.5; // Boost
+    }
+  }
+  return buffer;
+}
+
+function toggleAudio() {
+  const btn = document.getElementById('audio-toggle');
+  
+  if (!audioCtx) initAudio();
+
+  if (audioPlaying) {
+    // Fade out gracefully
+    if (masterGain) {
+      masterGain.gain.linearRampToValueAtTime(0, audioCtx.currentTime + 0.5);
+    }
+    setTimeout(() => {
+      audioTimers.forEach(t => clearTimeout(t));
+      audioTimers = [];
+      audioNodes.forEach(n => {
+        try { if (n.stop) n.stop(); } catch(e) {}
+        try { n.disconnect(); } catch(e) {}
+      });
+      audioNodes = [];
+      masterGain = null;
+      convolver = null;
+      compressor = null;
+    }, 600);
+    audioPlaying = false;
+    btn.textContent = '🔇';
+    btn.classList.remove('active');
+    return;
+  }
+
+  audioCtx.resume();
+
+  // ---- MASTER CHAIN: Compressor → Master Gain → Destination ----
+  compressor = audioCtx.createDynamicsCompressor();
+  compressor.threshold.setValueAtTime(-24, audioCtx.currentTime);
+  compressor.knee.setValueAtTime(30, audioCtx.currentTime);
+  compressor.ratio.setValueAtTime(4, audioCtx.currentTime);
+  compressor.attack.setValueAtTime(0.003, audioCtx.currentTime);
+  compressor.release.setValueAtTime(0.25, audioCtx.currentTime);
+
+  masterGain = audioCtx.createGain();
+  masterGain.gain.setValueAtTime(0, audioCtx.currentTime);
+  masterGain.gain.linearRampToValueAtTime(1, audioCtx.currentTime + 2); // Fade in
+
+  compressor.connect(masterGain).connect(audioCtx.destination);
+
+  // ---- REVERB (forest space) ----
+  convolver = audioCtx.createConvolver();
+  convolver.buffer = createReverbIR(3.5, 2.5);
+  const reverbGain = audioCtx.createGain();
+  reverbGain.gain.setValueAtTime(0.3, audioCtx.currentTime);
+  convolver.connect(reverbGain).connect(compressor);
+  audioNodes.push(convolver, reverbGain);
+
+  // Dry/wet bus helper
+  function connectDryWet(source, dryAmount, wetAmount) {
+    const dry = audioCtx.createGain();
+    dry.gain.setValueAtTime(dryAmount, audioCtx.currentTime);
+    source.connect(dry).connect(compressor);
+
+    const wet = audioCtx.createGain();
+    wet.gain.setValueAtTime(wetAmount, audioCtx.currentTime);
+    source.connect(wet).connect(convolver);
+
+    audioNodes.push(dry, wet);
+  }
+
+  // ============ LAYER 1: WIND (Brown noise with modulated filter) ============
+  const windBuf = createBrownNoiseBuffer(4);
+  const wind = audioCtx.createBufferSource();
+  wind.buffer = windBuf;
+  wind.loop = true;
+
+  // Two-stage filter for realistic wind
+  const windLP = audioCtx.createBiquadFilter();
+  windLP.type = 'lowpass';
+  windLP.frequency.setValueAtTime(300, audioCtx.currentTime);
+  windLP.Q.setValueAtTime(0.7, audioCtx.currentTime);
+
+  const windHP = audioCtx.createBiquadFilter();
+  windHP.type = 'highpass';
+  windHP.frequency.setValueAtTime(40, audioCtx.currentTime);
+
+  // LFO to modulate wind filter — breathing gusts
+  const windLfo = audioCtx.createOscillator();
+  const windLfoGain = audioCtx.createGain();
+  windLfo.type = 'sine';
+  windLfo.frequency.setValueAtTime(0.08, audioCtx.currentTime);
+  windLfoGain.gain.setValueAtTime(180, audioCtx.currentTime);
+  windLfo.connect(windLfoGain).connect(windLP.frequency);
+  windLfo.start();
+
+  // Second slower LFO for deeper swell
+  const windLfo2 = audioCtx.createOscillator();
+  const windLfo2Gain = audioCtx.createGain();
+  windLfo2.type = 'sine';
+  windLfo2.frequency.setValueAtTime(0.02, audioCtx.currentTime);
+  windLfo2Gain.gain.setValueAtTime(100, audioCtx.currentTime);
+  windLfo2.connect(windLfo2Gain).connect(windLP.frequency);
+  windLfo2.start();
+
+  const windGain = audioCtx.createGain();
+  windGain.gain.setValueAtTime(0.35, audioCtx.currentTime);
+
+  wind.connect(windHP).connect(windLP).connect(windGain);
+  connectDryWet(windGain, 0.7, 0.4);
+  wind.start();
+  audioNodes.push(wind, windLP, windHP, windLfo, windLfoGain, windLfo2, windLfo2Gain, windGain);
+
+  // ============ LAYER 2: SUB-BASS DRONE (deep ominous hum) ============
+  const drone1 = audioCtx.createOscillator();
+  drone1.type = 'sine';
+  drone1.frequency.setValueAtTime(38, audioCtx.currentTime);
+
+  const drone2 = audioCtx.createOscillator();
+  drone2.type = 'sine';
+  drone2.frequency.setValueAtTime(38.5, audioCtx.currentTime); // Slight detune = beating
+
+  const drone3 = audioCtx.createOscillator();
+  drone3.type = 'triangle';
+  drone3.frequency.setValueAtTime(76, audioCtx.currentTime); // Octave up
+
+  // Slowly shift drone pitch for unease
+  const droneLfo = audioCtx.createOscillator();
+  const droneLfoG = audioCtx.createGain();
+  droneLfo.frequency.setValueAtTime(0.03, audioCtx.currentTime);
+  droneLfoG.gain.setValueAtTime(3, audioCtx.currentTime);
+  droneLfo.connect(droneLfoG);
+  droneLfoG.connect(drone1.frequency);
+  droneLfoG.connect(drone2.frequency);
+  droneLfo.start();
+
+  const droneGain = audioCtx.createGain();
+  droneGain.gain.setValueAtTime(0.12, audioCtx.currentTime);
+  const droneFilter = audioCtx.createBiquadFilter();
+  droneFilter.type = 'lowpass';
+  droneFilter.frequency.setValueAtTime(120, audioCtx.currentTime);
+
+  const droneMix = audioCtx.createGain();
+  droneMix.gain.setValueAtTime(1, audioCtx.currentTime);
+  drone1.connect(droneMix);
+  drone2.connect(droneMix);
+  const drone3Gain = audioCtx.createGain();
+  drone3Gain.gain.setValueAtTime(0.3, audioCtx.currentTime);
+  drone3.connect(drone3Gain).connect(droneMix);
+  droneMix.connect(droneFilter).connect(droneGain).connect(compressor);
+
+  drone1.start(); drone2.start(); drone3.start();
+  audioNodes.push(drone1, drone2, drone3, droneLfo, droneLfoG, droneGain, droneFilter, droneMix, drone3Gain);
+
+  // ============ LAYER 3: CRICKET/INSECT CHORUS ============
+  function createCricket(freq, rate, pan) {
+    const osc = audioCtx.createOscillator();
+    osc.type = 'sine';
+    osc.frequency.setValueAtTime(freq, audioCtx.currentTime);
+
+    // Amplitude modulation to create chirping
+    const ampMod = audioCtx.createOscillator();
+    const ampModGain = audioCtx.createGain();
+    ampMod.type = 'square';
+    ampMod.frequency.setValueAtTime(rate, audioCtx.currentTime);
+    ampModGain.gain.setValueAtTime(1, audioCtx.currentTime);
+    ampMod.connect(ampModGain);
+
+    const cricketGain = audioCtx.createGain();
+    cricketGain.gain.setValueAtTime(0, audioCtx.currentTime);
+    ampModGain.connect(cricketGain.gain);
+
+    // Stereo panning for spatial depth
+    const panner = audioCtx.createStereoPanner();
+    panner.pan.setValueAtTime(pan, audioCtx.currentTime);
+
+    const vol = audioCtx.createGain();
+    vol.gain.setValueAtTime(0.008, audioCtx.currentTime);
+
+    osc.connect(cricketGain).connect(panner).connect(vol);
+    connectDryWet(vol, 0.8, 0.3);
+
+    osc.start(); ampMod.start();
+    audioNodes.push(osc, ampMod, ampModGain, cricketGain, panner, vol);
+  }
+
+  // Multiple crickets at different frequencies and positions
+  createCricket(4200, 7, -0.7);
+  createCricket(3800, 5.5, 0.6);
+  createCricket(5100, 9, -0.3);
+  createCricket(4600, 6, 0.8);
+
+  // Occasional cricket that stops and starts (unsettling)
+  let cricketActive = true;
+  function intermittentCricket() {
+    if (!audioPlaying) return;
+    const osc = audioCtx.createOscillator();
+    osc.type = 'sine';
+    osc.frequency.setValueAtTime(3600 + Math.random() * 1000, audioCtx.currentTime);
+
+    const ampMod = audioCtx.createOscillator();
+    ampMod.type = 'square';
+    ampMod.frequency.setValueAtTime(4 + Math.random() * 6, audioCtx.currentTime);
+
+    const modGain = audioCtx.createGain();
+    modGain.gain.setValueAtTime(1, audioCtx.currentTime);
+    ampMod.connect(modGain);
+
+    const g = audioCtx.createGain();
+    g.gain.setValueAtTime(0, audioCtx.currentTime);
+    modGain.connect(g.gain);
+
+    const vol = audioCtx.createGain();
+    vol.gain.setValueAtTime(0.006, audioCtx.currentTime);
+
+    const pan = audioCtx.createStereoPanner();
+    pan.pan.setValueAtTime(Math.random() * 2 - 1, audioCtx.currentTime);
+
+    osc.connect(g).connect(pan).connect(vol).connect(compressor);
+    osc.start();
+    ampMod.start();
+
+    const chirpDuration = 1 + Math.random() * 3;
+    osc.stop(audioCtx.currentTime + chirpDuration);
+    ampMod.stop(audioCtx.currentTime + chirpDuration);
+
+    audioTimers.push(setTimeout(intermittentCricket, (chirpDuration + 2 + Math.random() * 6) * 1000));
+  }
+  audioTimers.push(setTimeout(intermittentCricket, 2000));
+
+  // ============ LAYER 4: OWL/BIRD CALLS ============
+  function owlHoot() {
+    if (!audioPlaying) return;
+    const t = audioCtx.currentTime;
+
+    // Two-note hoot
+    const osc = audioCtx.createOscillator();
+    osc.type = 'sine';
+    osc.frequency.setValueAtTime(280 + Math.random() * 40, t);
+    osc.frequency.linearRampToValueAtTime(260 + Math.random() * 30, t + 0.3);
+    osc.frequency.setValueAtTime(300 + Math.random() * 40, t + 0.6);
+    osc.frequency.linearRampToValueAtTime(250 + Math.random() * 30, t + 1.0);
+
+    const g = audioCtx.createGain();
+    g.gain.setValueAtTime(0, t);
+    g.gain.linearRampToValueAtTime(0.03, t + 0.05);
+    g.gain.linearRampToValueAtTime(0.02, t + 0.25);
+    g.gain.linearRampToValueAtTime(0, t + 0.4);
+    // Second hoot
+    g.gain.linearRampToValueAtTime(0.025, t + 0.65);
+    g.gain.linearRampToValueAtTime(0, t + 1.1);
+
+    const filter = audioCtx.createBiquadFilter();
+    filter.type = 'bandpass';
+    filter.frequency.setValueAtTime(300, t);
+    filter.Q.setValueAtTime(3, t);
+
+    const pan = audioCtx.createStereoPanner();
+    pan.pan.setValueAtTime(-0.6 + Math.random() * 1.2, t);
+
+    osc.connect(filter).connect(g).connect(pan);
+    connectDryWet(pan, 0.4, 0.8); // Heavily reverbed = distant
+    osc.start(t);
+    osc.stop(t + 1.3);
+
+    audioTimers.push(setTimeout(owlHoot, 15000 + Math.random() * 25000));
+  }
+  audioTimers.push(setTimeout(owlHoot, 8000));
+
+  // ============ LAYER 5: WOOD CREAKING ============
+  function woodCreak() {
+    if (!audioPlaying) return;
+    const t = audioCtx.currentTime;
+    const duration = 0.4 + Math.random() * 0.6;
+
+    // Creaking = filtered noise with pitch bend
+    const bufLen = audioCtx.sampleRate * duration;
+    const buf = audioCtx.createBuffer(1, bufLen, audioCtx.sampleRate);
+    const data = buf.getChannelData(0);
+    let v = 0;
+    for (let i = 0; i < bufLen; i++) {
+      v += (Math.random() * 2 - 1 - v) * 0.05;
+      data[i] = v * Math.sin(i / bufLen * Math.PI); // Envelope
+    }
+
+    const src = audioCtx.createBufferSource();
+    src.buffer = buf;
+
+    const bp = audioCtx.createBiquadFilter();
+    bp.type = 'bandpass';
+    bp.frequency.setValueAtTime(200 + Math.random() * 300, t);
+    bp.frequency.linearRampToValueAtTime(150 + Math.random() * 200, t + duration);
+    bp.Q.setValueAtTime(8 + Math.random() * 8, t);
+
+    const g = audioCtx.createGain();
+    g.gain.setValueAtTime(0.04 + Math.random() * 0.03, t);
+
+    const pan = audioCtx.createStereoPanner();
+    pan.pan.setValueAtTime(Math.random() * 2 - 1, t);
+
+    src.connect(bp).connect(g).connect(pan);
+    connectDryWet(pan, 0.5, 0.6);
+    src.start(t);
+
+    audioTimers.push(setTimeout(woodCreak, 6000 + Math.random() * 18000));
+  }
+  audioTimers.push(setTimeout(woodCreak, 4000));
+
+  // ============ LAYER 6: HEARTBEAT (subtle, subliminal) ============
+  function heartbeat() {
+    if (!audioPlaying) return;
+    const t = audioCtx.currentTime;
+
+    function beat(offset) {
+      const osc = audioCtx.createOscillator();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(50, t + offset);
+      osc.frequency.exponentialRampToValueAtTime(30, t + offset + 0.15);
+
+      const g = audioCtx.createGain();
+      g.gain.setValueAtTime(0, t + offset);
+      g.gain.linearRampToValueAtTime(0.06, t + offset + 0.02);
+      g.gain.exponentialRampToValueAtTime(0.001, t + offset + 0.2);
+
+      osc.connect(g).connect(compressor);
+      osc.start(t + offset);
+      osc.stop(t + offset + 0.25);
+    }
+
+    beat(0);     // Lub
+    beat(0.25);  // Dub
+
+    audioTimers.push(setTimeout(heartbeat, 1400 + Math.random() * 200)); // ~70-80 BPM
+  }
+  audioTimers.push(setTimeout(heartbeat, 3000));
+
+  // ============ LAYER 7: EERIE MELODIC TONES (horror scale) ============
+  const horrorNotes = [130.81, 138.59, 155.56, 185.00, 207.65, 261.63, 277.18]; // C Phrygian
+  function eerieNote() {
+    if (!audioPlaying) return;
+    const t = audioCtx.currentTime;
+    const freq = horrorNotes[Math.floor(Math.random() * horrorNotes.length)];
+    const duration = 3 + Math.random() * 4;
+
+    const osc = audioCtx.createOscillator();
+    osc.type = 'sine';
+    osc.frequency.setValueAtTime(freq, t);
+
+    // Slight vibrato
+    const vib = audioCtx.createOscillator();
+    const vibG = audioCtx.createGain();
+    vib.frequency.setValueAtTime(4 + Math.random() * 3, t);
+    vibG.gain.setValueAtTime(2, t);
+    vib.connect(vibG).connect(osc.frequency);
+    vib.start(t);
+    vib.stop(t + duration);
+
+    const g = audioCtx.createGain();
+    g.gain.setValueAtTime(0, t);
+    g.gain.linearRampToValueAtTime(0.015, t + duration * 0.3);
+    g.gain.linearRampToValueAtTime(0.012, t + duration * 0.7);
+    g.gain.linearRampToValueAtTime(0, t + duration);
+
+    const pan = audioCtx.createStereoPanner();
+    pan.pan.setValueAtTime(Math.random() * 2 - 1, t);
+
+    osc.connect(g).connect(pan);
+    connectDryWet(pan, 0.3, 0.9); // Mostly reverb = ghostly
+    osc.start(t);
+    osc.stop(t + duration + 0.1);
+
+    audioTimers.push(setTimeout(eerieNote, (duration + 3 + Math.random() * 8) * 1000));
+  }
+  audioTimers.push(setTimeout(eerieNote, 5000));
+
+  // ============ LAYER 8: WHISPERS (breathy formant-filtered noise) ============
+  function ghostWhisper() {
+    if (!audioPlaying) return;
+    const t = audioCtx.currentTime;
+    const duration = 0.8 + Math.random() * 1.5;
+
+    const bufLen = audioCtx.sampleRate * duration;
+    const buf = audioCtx.createBuffer(1, bufLen, audioCtx.sampleRate);
+    const data = buf.getChannelData(0);
+
+    // Shaped noise that mimics speech patterns
+    let phase = 0;
+    for (let i = 0; i < bufLen; i++) {
+      const env = Math.sin(i / bufLen * Math.PI); // Fade in/out
+      const syllable = Math.sin(phase) * 0.5 + 0.5; // Rhythmic syllable pattern
+      phase += 0.0003 + Math.random() * 0.0001;
+      data[i] = (Math.random() * 2 - 1) * env * (0.3 + syllable * 0.7);
+    }
+
+    const src = audioCtx.createBufferSource();
+    src.buffer = buf;
+
+    // Formant filters to make it sound voice-like
+    const f1 = audioCtx.createBiquadFilter();
+    f1.type = 'bandpass';
+    f1.frequency.setValueAtTime(600 + Math.random() * 400, t);
+    f1.Q.setValueAtTime(4, t);
+
+    const f2 = audioCtx.createBiquadFilter();
+    f2.type = 'bandpass';
+    f2.frequency.setValueAtTime(1800 + Math.random() * 800, t);
+    f2.Q.setValueAtTime(6, t);
+
+    const mix = audioCtx.createGain();
+    mix.gain.setValueAtTime(0.025, t);
+
+    const src2 = audioCtx.createBufferSource();
+    src2.buffer = buf;
+
+    src.connect(f1).connect(mix);
+    src2.connect(f2).connect(mix);
+
+    const pan = audioCtx.createStereoPanner();
+    pan.pan.setValueAtTime(Math.random() * 2 - 1, t);
+
+    mix.connect(pan);
+    connectDryWet(pan, 0.3, 0.7);
+
+    src.start(t);
+    src2.start(t);
+
+    audioTimers.push(setTimeout(ghostWhisper, 12000 + Math.random() * 20000));
+  }
+  audioTimers.push(setTimeout(ghostWhisper, 7000));
+
+  // ============ LAYER 9: DISTANT BRANCH SNAPS ============
+  function branchSnap() {
+    if (!audioPlaying) return;
+    const t = audioCtx.currentTime;
+
+    // Short burst of filtered noise = snap
+    const len = audioCtx.sampleRate * 0.04;
+    const buf = audioCtx.createBuffer(1, len, audioCtx.sampleRate);
+    const data = buf.getChannelData(0);
+    for (let i = 0; i < len; i++) {
+      data[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, 3);
+    }
+
+    const src = audioCtx.createBufferSource();
+    src.buffer = buf;
+
+    const hp = audioCtx.createBiquadFilter();
+    hp.type = 'highpass';
+    hp.frequency.setValueAtTime(800 + Math.random() * 1200, t);
+
+    const g = audioCtx.createGain();
+    g.gain.setValueAtTime(0.06 + Math.random() * 0.04, t);
+
+    const pan = audioCtx.createStereoPanner();
+    pan.pan.setValueAtTime(Math.random() * 2 - 1, t);
+
+    src.connect(hp).connect(g).connect(pan);
+    connectDryWet(pan, 0.4, 0.8); // Lots of reverb = far away
+    src.start(t);
+
+    audioTimers.push(setTimeout(branchSnap, 5000 + Math.random() * 20000));
+  }
+  audioTimers.push(setTimeout(branchSnap, 6000));
+
+  // ============ LAYER 10: WATER DRIP (occasional) ============
+  function waterDrip() {
+    if (!audioPlaying) return;
+    const t = audioCtx.currentTime;
+
+    const osc = audioCtx.createOscillator();
+    osc.type = 'sine';
+    osc.frequency.setValueAtTime(1800 + Math.random() * 600, t);
+    osc.frequency.exponentialRampToValueAtTime(800, t + 0.06);
+
+    const g = audioCtx.createGain();
+    g.gain.setValueAtTime(0.03, t);
+    g.gain.exponentialRampToValueAtTime(0.001, t + 0.08);
+
+    const pan = audioCtx.createStereoPanner();
+    pan.pan.setValueAtTime(Math.random() * 2 - 1, t);
+
+    osc.connect(g).connect(pan);
+    connectDryWet(pan, 0.3, 0.9);
+    osc.start(t);
+    osc.stop(t + 0.1);
+
+    // Sometimes double-drip
+    if (Math.random() > 0.6) {
+      const osc2 = audioCtx.createOscillator();
+      osc2.type = 'sine';
+      osc2.frequency.setValueAtTime(1600 + Math.random() * 400, t + 0.15);
+      osc2.frequency.exponentialRampToValueAtTime(700, t + 0.21);
+      const g2 = audioCtx.createGain();
+      g2.gain.setValueAtTime(0.02, t + 0.15);
+      g2.gain.exponentialRampToValueAtTime(0.001, t + 0.23);
+      osc2.connect(g2).connect(pan);
+      osc2.start(t + 0.15);
+      osc2.stop(t + 0.25);
+    }
+
+    audioTimers.push(setTimeout(waterDrip, 4000 + Math.random() * 12000));
+  }
+  audioTimers.push(setTimeout(waterDrip, 10000));
+
+  audioPlaying = true;
+  btn.textContent = '🔊';
+  btn.classList.add('active');
+}
+
+document.getElementById('audio-toggle').addEventListener('click', toggleAudio);
+
+// ============================================================
+//  MOBILE SIDEBAR
+// ============================================================
+document.getElementById('sidebar-toggle').addEventListener('click', () => {
+  document.getElementById('sidebar').classList.toggle('open');
+  document.getElementById('sidebar-overlay').classList.toggle('active');
+});
+
+document.getElementById('sidebar-overlay').addEventListener('click', () => {
+  document.getElementById('sidebar').classList.remove('open');
+  document.getElementById('sidebar-overlay').classList.remove('active');
+});
+
+// ============================================================
+//  INIT
+// ============================================================
+window.addEventListener('load', () => {
+  initAmbientParticles();
+  typewriterEffect();
+});
+</script>
+</body>
+</html>
